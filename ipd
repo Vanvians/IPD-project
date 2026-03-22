@@ -1,0 +1,106 @@
+import random
+from itertools import product
+
+#payoff matrix
+T = 5 #Temptation to defect
+R = 3 #Reward for mutual cooperation
+P = 1 #Punishment for mutual defection
+S = 0 #Sucker's payoff
+
+COOPERATE = '0'
+DEFECT = '1'
+
+class Strategy:
+    def __init__(self, chromosome, memory = 3):
+        self.memory = memory
+        self.chromosome = chromosome
+
+        expected_length = 4 ** memory
+        if len(chromosome) != expected_length:
+            raise ValueError(f"Chromosome length must be {expected_length} for memory {memory}.")
+        
+    def get_action(self, history):
+        if len(history) < self.memory:
+            index = 0
+            for outcome in history:
+                index = index * 4 + outcome
+            return self.chromosome[index]
+        
+        # Get the last 'memory' moves of both players
+        my_history = history[-self.memory:]
+        opponent_history = history[-self.memory:]
+
+        index = 0
+        for outcome in my_history:
+            index = index * 4 + outcome   
+        
+        # Return the action based on the chromosome
+        return self.chromosome[index]
+    
+def play_game(strategy1, strategy2, rounds=100):
+    history = []
+    total_payoff1 = 0
+    total_payoff2 = 0
+
+    for i in range(rounds):
+        action1 = strategy1.get_action(history)
+        action2 = strategy2.get_action(history)
+
+        print(f"Round {i}: A={action1}, B={action2}")
+
+    
+        if action1 == COOPERATE and action2 == COOPERATE:
+            total_payoff1 += R
+            total_payoff2 += R
+            outcome = 0  # Both cooperate
+        elif action1 == COOPERATE and action2 == DEFECT:
+            total_payoff1 += S
+            total_payoff2 += T
+            outcome = 1  # Player 1 cooperates, Player 2 defects
+        elif action1 == DEFECT and action2 == COOPERATE:
+            total_payoff1 += T
+            total_payoff2 += S
+            outcome = 2  # Player 1 defects, Player 2 cooperates
+        else: # Both defect
+            total_payoff1 += P
+            total_payoff2 += P
+            outcome = 3  # Both defect
+        
+        history.append(outcome)
+
+    return total_payoff1, total_payoff2
+
+def random_strategy(memory = 3):
+    chromosome_length = 4 ** memory
+    chromosome = [random. randint(0, 1) for _ in range(chromosome_length)]
+    return Strategy(chromosome, memory)
+
+def fitness_test(strategy, opponents, rounds=100):
+    total_payoff = 0
+    for opponent in opponents:
+        payoff, _ = play_game(strategy, opponent, rounds)
+        total_payoff += payoff
+    return total_payoff / len(opponents)
+
+def always_cooperate_strategy(memory = 3):
+    chromosome_length = 4 ** memory
+    chromosome = [COOPERATE] * chromosome_length
+    return Strategy(chromosome, memory)
+
+def always_defect_strategy(memory = 3):
+    chromosome_length = 4 ** memory
+    chromosome = [DEFECT] * chromosome_length
+    return Strategy(chromosome, memory)
+
+if __name__ == "__main__":
+
+    S1 = always_cooperate_strategy()
+    S2 = always_defect_strategy()
+
+    payoff1, payoff2 = play_game(S1, S2, rounds=100)
+    print(f"Strategy 1 payoff: {payoff1}")
+    print(f"Strategy 2 payoff: {payoff2}")
+
+    opponents = [always_cooperate_strategy(), always_defect_strategy(), random_strategy()]
+    average_fitness = fitness_test(S1, opponents, rounds=100)
+    print(f"Fitness of S1 vs mixed opponents: {average_fitness}")
